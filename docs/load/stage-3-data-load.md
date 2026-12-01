@@ -1,6 +1,6 @@
 # Stage 3: Data Load Documentation
 
-Load only approved transformed output into the separate local reporting warehouse. The implementation is scheduled batch ETL; streaming and real-time loading are out of scope. This document describes implemented behavior and its approval criteria; example identifiers are illustrative.
+Load only approved transformed output into the separate reporting warehouse, either local PostgreSQL or an explicitly selected independent Supabase project. The implementation is scheduled batch ETL; streaming and real-time loading are out of scope. This document describes implemented behavior and its approval criteria; example identifiers are illustrative. See [Supabase setup and operation](supabase-warehouse.md) for hosted profiles and provisioning.
 
 ## 1. Load Source and Target Specification
 
@@ -14,7 +14,7 @@ Load only approved transformed output into the separate local reporting warehous
 
 - Target System Name & Purpose: Jowen Two Three Analytics Data Warehouse, dedicated to storing historical summaries of sales, inventory, and customer traffic for daily, weekly, and monthly business performance reporting without impacting operational performance.
 
-- Database Management System (DBMS): Separate local PostgreSQL 17 database jowen_analytics on loopback port 55432. Sample data uses the independent jowen_analytics_demo database.
+- Database Management System (DBMS): Independent PostgreSQL warehouse. Local mode uses jowen_analytics on loopback port 55432; hosted mode uses database postgres in the explicitly identified Supabase project over TLS on direct/session port 5432. Sample data always uses the independent local jowen_analytics_demo database.
 
 - Target Schema: dw_analytics (data warehouse reporting schema).
 
@@ -44,7 +44,7 @@ Each manifest includes its pipeline_run_id, parent extraction run, complete busi
 
 ## 2. Target Tables and Column Specification
 
-All targets are in the separate local database schema `dw_analytics`. The following specification is verified against the local PostgreSQL catalog. The SQL files in `warehouse/` are the setup contract.
+All targets are in the separate warehouse schema `dw_analytics`. Local and hosted targets share the following column contract, checked against the selected PostgreSQL catalog before loading. The SQL files in `warehouse/` are the setup contract.
 
 Stage 2 handover columns match their mandatory target names and types. Stage 3 adds source_run_id and source_created_at for lineage on facts. Batch identity lives in load_batches/load_log, linked through the transformation run; it is not a fact-grain key. Calendar attributes do not need SCD Type 2 history. Daily facts use replacement/upsert semantics, while immutable run packages retain prior versions.
 
@@ -317,7 +317,7 @@ The batch identity is the SHA-256 of the sealed Stage 2 manifest. A success-only
 | Handover Status | Transformation Stage Metadata | Ensure only approved datasets are loaded | manifest.decision = APPROVED, contract_version = 2, and stage = transformation | Critical |
 | Schema Compatibility | dw_analytics, Target Tables | Prevent column or type mismatch failures | Target table names, column names, and data types match Stage 2 contract strictly | Critical |
 | Duplicate Batch Check | load_batches.batch_id | Prevent duplicate processing of an already completed batch | An identical successful manifest is SKIPPED without replay. A new approved correction may upsert the same dates; older extraction snapshots are rejected. | Critical |
-| Storage Capacity Check | Warehouse Storage Volume | Confirm adequate disk space for batch insertion | Configured local warehouse volume has at least 1 GiB free (configurable) | Critical |
+| Storage Capacity Check | Selected warehouse | Check the configured storage guard before loading | Local: volume has at least 1 GiB free by default. Hosted: database size plus conservative pending-batch estimate and reserved headroom must fit an explicit operator budget; this is not physical free-disk measurement | Critical |
 
 Additional critical checks: all files stay inside the immutable package; their SHA-256, columns and actual row counts match the manifest; required values and real date keys are present; date coverage is exact; monetary values are exact Decimal; mock packages target only an explicitly enabled _demo/_test database; and source snapshots cannot replace newer target observations. No cleaning or business transformations occur in these checks.
 
@@ -386,7 +386,7 @@ Deletion and Backup Protocols
 
 ### Role boundary
 
-The POS connection is always read-only. Warehouse credentials are independent WAREHOUSE_DB_* settings, stored locally in gitignored .env.warehouse.local. The setup owner creates schema and roles. The routine local login inherits etl_warehouse_writer. etl_reporting_reader has SELECT only on dim_date and the three facts, not logs/quarantine. etl_warehouse_maintainer has SELECT/DELETE on log and quarantine tables for approved retention work, not business fact deletion. Public schema access is revoked; runtime never applies DDL.
+The POS connection is always read-only. Warehouse credentials are independent WAREHOUSE_DB_* settings in gitignored .env.warehouse.local or .env.warehouse.supabase. The setup owner creates schema and roles; a separate .env.warehouse.supabase.admin bootstrap profile is never used for routine loading. The restricted runtime login inherits etl_warehouse_writer; administrator identities are rejected by the loader. etl_reporting_reader has SELECT only on dim_date and the three facts, not logs/quarantine. etl_warehouse_maintainer has SELECT/DELETE on log and quarantine tables for approved retention work, not business fact deletion. Public schema access and API-role access are revoked, RLS policies restrict the nine warehouse tables to the intended warehouse roles, and runtime never applies DDL. Hosted connections require TLS and cannot identify the known/configured POS source project. Demo and native fault tests force the local profile.
 
 The completion/audit JSON under data/handover is retained at least one year. Retain referenced input/output packages at least one year, and retained inventory observations as required for historical reporting. The restricted writer cannot delete fact rows or perform retention maintenance.
 
@@ -425,5 +425,5 @@ The ETL operator is responsible for review. Use the explicit transformation --re
 | --- | --- | --- | --- |
 | Altered handover | A file changes after approval | Invalid source of truth | Reject on checksum/count/column mismatch before writing |
 | Older snapshot replay | An older extraction is transformed after a newer load | Historical values or inventory could regress | Reject the whole stale batch; re-extract the bounded dates |
-| Warehouse unavailable | Local cluster stopped or connection lost | Load cannot complete or commit acknowledgement is ambiguous | Preserve failure JSON; restart the local cluster; retry the sealed package and consult the success ledger |
-| Disk/storage threshold | Local warehouse volume below configured minimum | Unsafe or failing writes | Reject before loading; operator restores capacity without deleting held evidence |
+| Warehouse unavailable | Local cluster stopped, hosted target unavailable or connection lost | Load cannot complete or commit acknowledgement is ambiguous | Preserve failure JSON; restore the selected target connection; retry the sealed package and consult the success ledger |
+| Disk/storage threshold | Local free space or configured hosted database budget/headroom insufficient | Unsafe or failing writes | Reject before loading; operator restores capacity or revises the explicit budget without deleting held evidence |

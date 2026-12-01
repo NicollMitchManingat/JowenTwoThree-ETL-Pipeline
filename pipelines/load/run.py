@@ -1,7 +1,6 @@
 """Load only a verified, approved Stage 2 manifest."""
 import argparse
 import json
-from dataclasses import replace
 from pathlib import Path
 
 from .runner import load_batch
@@ -15,10 +14,9 @@ def main(argv=None):
     parser.add_argument("--demo", action="store_true", help="use the separate local _demo database")
     args = parser.parse_args(argv)
     try:
-        target = warehouse_config()
+        target = warehouse_config(local=args.demo)
         if args.demo:
-            target = replace(target, dbname=target.dbname if target.dbname.endswith("_demo")
-                             else target.dbname + "_demo", allow_demo=True)
+            target = target.for_demo()
         report = load_batch(args.manifest, target, dry_run=args.dry_run)
         print(json.dumps(report, default=str, indent=2))
         return 0 if report["status"] in {"SUCCESS", "SKIPPED", "DRY_RUN"} else 1

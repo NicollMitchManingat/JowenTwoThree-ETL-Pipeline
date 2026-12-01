@@ -16,7 +16,7 @@ The portable cluster stays inside ignored data/warehouse, listens only on 127.0.
 
 ## Windows schedule
 
-tools/run_daily.ps1 starts the local warehouse and runs the complete pipeline. After verifying it, explicitly run tools/install_daily_task.ps1 to register the optional 02:00 Windows task. Registration is a separate system action, not part of editing this repository. The host must use UTC+08:00 Philippine time. This interactive task needs the user logged in and the machine available; missed runs start when available. Multiple scheduled instances are ignored, and the pipeline also holds an OS file lock. Do not treat a powered-off workstation as an always-on server.
+tools/run_daily.ps1 runs the complete pipeline and starts the local warehouse only for local/demo mode. Hosted live mode uses the configured independent Supabase warehouse; see [hosted setup](../load/supabase-warehouse.md). After verifying it, explicitly run tools/install_daily_task.ps1 to register the optional 02:00 Windows task. Registration is a separate system action, not part of editing this repository. The host must use UTC+08:00 Philippine time. This interactive task needs the user logged in and the machine available; missed runs start when available. Multiple scheduled instances are ignored, and the pipeline also holds an OS file lock. Do not treat a powered-off workstation as an always-on server.
 
 ## Bounded refresh, retry, and backfill
 

@@ -1,4 +1,4 @@
--- Execute as warehouse owner, only in the separate local reporting database.
+-- Execute as warehouse owner, only in the separate reporting warehouse.
 DO $roles$
 BEGIN
     IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'etl_warehouse_writer') THEN

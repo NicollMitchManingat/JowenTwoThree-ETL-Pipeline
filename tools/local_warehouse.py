@@ -82,7 +82,7 @@ def main():
                 connection.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(database)))
     for database in DATABASES:
         with psycopg.connect(**dict(settings, dbname=database)) as connection:
-            for script in ("schema.sql", "roles.sql", "load.sql"):
+            for script in ("schema.sql", "roles.sql", "load.sql", "security.sql"):
                 connection.execute((ROOT / "warehouse" / script).read_text(encoding="utf-8"))
     login = "jowen_etl_local"
     environment_path = ROOT / ".env.warehouse.local"

@@ -6,7 +6,6 @@ import json
 import os
 import sys
 import time
-from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -94,13 +93,11 @@ def _run_pipeline(start: date, end: date, config, target=None, dry_run=False):
             # Dry-run transformation frames never get written just to satisfy the loader.
             # A supplied warehouse target still receives schema/permission/storage checks below.
             if target:
-                import shutil
-
-                from pipelines.load.runner import validate_target
+                from pipelines.load.runner import estimate_batch_bytes, validate_target
                 with target.connect() as connection:
-                    validate_target(connection, preview.pop("_frames"))
-                    if shutil.disk_usage(target.storage_path).free < target.minimum_free_bytes:
-                        raise ValueError("insufficient local warehouse space")
+                    pending = preview.pop("_frames")
+                    validate_target(connection, pending)
+                    report["storage_preflight"] = target.check_storage(connection, estimate_batch_bytes(pending))
                 report["warehouse_preflight"] = "PASS"
             else:
                 preview.pop("_frames")
@@ -118,10 +115,9 @@ def _run_pipeline(start: date, end: date, config, target=None, dry_run=False):
             return report
         report["stage"] = "load"
         if target is None:
-            target = warehouse_config()
+            target = warehouse_config(local=config.etl.mock_mode)
         if config.etl.mock_mode:
-            target = replace(target, dbname=target.dbname if target.dbname.endswith("_demo")
-                             else target.dbname + "_demo", allow_demo=True)
+            target = target.for_demo()
         for attempt in range(config.etl.retry_attempts):
             result = load_batch(transformed, target, config.etl.log_dir / "loading")
             if result["status"] in {"SUCCESS", "SKIPPED"} or result.get("error_code") not in TRANSIENT_CODES:
@@ -158,14 +154,13 @@ def main(argv=None):
         config = configuration(args.demo)
         start, end = window(args, config)
         target = None
-        if args.dry_run:
-            try:
-                target = warehouse_config()
-                if config.etl.mock_mode:
-                    target = replace(target, dbname=target.dbname if target.dbname.endswith("_demo")
-                                     else target.dbname + "_demo", allow_demo=True)
-            except ValueError:
-                pass
+        try:
+            target = warehouse_config(local=config.etl.mock_mode)
+            if config.etl.mock_mode:
+                target = target.for_demo()
+        except ValueError:
+            if not args.dry_run:
+                raise
         result = run_pipeline(start, end, config, target, args.dry_run)
         print(json.dumps(result, default=str, indent=2))
         if result["status"] not in {"SUCCESS", "SKIPPED", "DRY_RUN"}:

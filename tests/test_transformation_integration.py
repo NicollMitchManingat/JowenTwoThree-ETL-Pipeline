@@ -1,5 +1,6 @@
 from datetime import date
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pipelines.config import load_config
 from pipelines.extraction.batch import stage_extraction
@@ -87,7 +88,8 @@ def test_v2_packages_are_immutable_and_detect_changed_input(tmp_path):
     assert len(frames["fact_sales_summary"]) == 2
     assert len(frames["fact_traffic_summary"]) == 2
     snapshot = frames["fact_inventory_summary"].iloc[0]
-    assert str(snapshot["snapshot_at"].date()).replace("-", "") == str(snapshot["date_key"])
+    business_date = snapshot["snapshot_at"].astimezone(ZoneInfo(config.etl.timezone)).date()
+    assert business_date.strftime("%Y%m%d") == str(snapshot["date_key"])
     raw_manifest, _ = read_package(first, "extraction")
     target = first.parent / raw_manifest["tables"]["transactions"]["path"]
     original = target.read_bytes()
@@ -130,7 +132,7 @@ def test_local_warehouse_rolls_back_postload_failure(tmp_path, monkeypatch):
     if not database:
         pytest.skip("set WAREHOUSE_TEST_DATABASE to a prepared local demo/test database")
     assert database.endswith(("_test", "_demo")), "never run destructive fault tests on reporting data"
-    target = replace(warehouse_config(), dbname=database, allow_demo=True)
+    target = replace(warehouse_config(local=True), dbname=database, allow_demo=True)
     config = load_config({"ETL_MOCK_MODE": "true", "ETL_STAGING_DIR": str(tmp_path / "bronze"),
                           "ETL_SILVER_DIR": str(tmp_path / "silver")})
     source = stage_extraction(date(2026, 10, 16), date(2026, 10, 16), config)
@@ -174,7 +176,7 @@ def test_local_warehouse_skips_identical_batches_and_rejects_stale_extractions(t
     if not database:
         pytest.skip("set WAREHOUSE_TEST_DATABASE for PostgreSQL integration")
     assert database.endswith(("_test", "_demo"))
-    target = replace(warehouse_config(), dbname=database, allow_demo=True)
+    target = replace(warehouse_config(local=True), dbname=database, allow_demo=True)
     config = load_config({"ETL_MOCK_MODE": "true", "ETL_STAGING_DIR": str(tmp_path / "bronze"),
                           "ETL_SILVER_DIR": str(tmp_path / "silver")})
     old_source = stage_extraction(date(2026, 10, 16), date(2026, 10, 16), config)
@@ -255,7 +257,7 @@ def test_local_financial_value_corruption_rolls_back_even_when_sql_constraints_p
     if not database:
         pytest.skip("set WAREHOUSE_TEST_DATABASE for native financial reconciliation")
     assert database.endswith(("_test", "_demo"))
-    target = replace(warehouse_config(), dbname=database, allow_demo=True)
+    target = replace(warehouse_config(local=True), dbname=database, allow_demo=True)
     config = load_config({"ETL_MOCK_MODE": "true", "ETL_STAGING_DIR": str(tmp_path / "bronze"),
                           "ETL_SILVER_DIR": str(tmp_path / "silver")})
     source = stage_extraction(date(2026, 10, 16), date(2026, 10, 16), config)

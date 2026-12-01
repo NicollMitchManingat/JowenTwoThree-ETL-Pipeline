@@ -2,22 +2,25 @@
 
 Daily batch reporting for the Jowen Two Three POS, inventory and customer-traffic system.
 
-**Read-only Supabase PostgreSQL → immutable bronze packages → validated transformation → approved silver packages → separate local PostgreSQL warehouse.**
+**Read-only Supabase PostgreSQL → immutable bronze packages → validated transformation → approved silver packages → separate PostgreSQL warehouse (Supabase or local).**
 
 ## Setup
+
+For the selected hosted warehouse, follow [Supabase setup and operation](docs/load/supabase-warehouse.md). Local PostgreSQL is optional for hosted live loading and is still used for demos and native fault tests.
 
 Use Python 3.11. All local runtime files, database data and credentials stay in gitignored locations inside this ETL project.
 
 ~~~powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -B tools/local_warehouse.py --download
 ~~~
 
 The portable Windows setup listens only on 127.0.0.1:55432, initializes jowen_analytics and jowen_analytics_demo, and creates independent credentials in .env.warehouse.local. It does not install a system service. For live reads, set ETL_MOCK_MODE=false and configure the source SUPABASE_DB_* values in .env. Never reuse POS credentials as warehouse credentials.
 
-The warehouse is local for both live reporting and demos. Its default profile is .env.warehouse.local; .env.warehouse and .env.warehouse.admin are ignored by the pipeline. Supabase remains the read-only POS source. Explicit WAREHOUSE_DB_* environment variables override the local profile, but remote warehouse hosts are rejected.
+Create your own gitignored .env for live source access with SUPABASE_DB_HOST, SUPABASE_DB_PORT, SUPABASE_DB_NAME, SUPABASE_DB_USER and SUPABASE_DB_PASSWORD. Set SUPABASE_DB_SSLMODE=require and ETL_TIMEZONE=Asia/Manila. The --demo option uses sample data without source credentials. Keep existing private configuration files when setting up an already configured workspace.
+
+Set WAREHOUSE_TARGET=local or supabase in .env to select the live destination. Local mode reads .env.warehouse.local; hosted mode reads .env.warehouse.supabase and requires TLS, an independent project and restricted credentials. The legacy .env.warehouse and .env.warehouse.admin profiles are ignored. Demo runs always use the separate local demo database. See the [Supabase warehouse setup](docs/load/supabase-warehouse.md) for private one-time provisioning and hosted operation.
 
 ## Run
 
@@ -37,13 +40,14 @@ The warehouse is local for both live reporting and demos. Its default profile is
 
 Inventory records its actual capture date, even when sales/traffic are backfilled. It preserves exact quantities and per-item thresholds. Reports keep transaction totals, refunds and net revenue separate.
 
-For a complete historical backfill, use the earliest source business date through yesterday in Asia/Manila. The example above covers the source history observed on November 11, 2026. This warehouse stores daily sales, refund, traffic and inventory reporting summaries; retained bronze packages contain the source rows used to build them. Current-day sales/traffic wait until the business day is complete. Start an existing local database with .\.venv\Scripts\python.exe -B tools/local_warehouse.py before running; the daily wrapper starts it automatically.
+For a complete historical backfill, use the earliest source business date through yesterday in Asia/Manila. The example above covers source history observed on November 11, 2026; inspect current source bounds before a later backfill. The warehouse stores daily sales, refund, traffic and inventory reporting summaries; retained bronze packages contain source rows. Current-day sales/traffic wait until the business day is complete. Local runs require .\.venv\Scripts\python.exe -B tools/local_warehouse.py first; hosted live runs do not. The daily wrapper starts the local database only when needed.
 
 ## Documentation
 
 - [Stage 1: Extraction](docs/extraction/stage-1-data-extraction.md)
 - [Stage 2: Transformation](docs/transformation/stage-2-data-transformation.md)
 - [Stage 3: Load specification](docs/load/stage-3-data-load.md)
+- [Supabase warehouse setup and operation](docs/load/supabase-warehouse.md)
 - [Verified local historical backfill](docs/load/local-backfill-2026-11-11.md)
 - [Scheduling, review, retries, retention and recovery](docs/extraction/scheduling.md)
 
@@ -66,4 +70,4 @@ Native database tests are explicitly skipped when WAREHOUSE_TEST_DATABASE is not
 
 Only approved version-2 manifests are loadable. Each load publishes dimensions, facts, lineage and its SUCCESS audit in one transaction after reconciliation. Failed batches retain diagnostics; manual-review batches remain unpublished. Identical successful replays are skipped. Logs and retained run packages support recovery.
 
-SQL in warehouse/ is for a separate local reporting database, never the operational POS. Older v1 runner helpers remain for legacy tests/data inspection and cannot feed the current loader. No source database migrations or POS application changes are required.
+SQL in warehouse/ is for the separate reporting warehouse, never the operational POS. Older v1 runner helpers remain for legacy tests/data inspection and cannot feed the current loader. No source database migrations or POS application changes are required.

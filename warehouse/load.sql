@@ -1,4 +1,4 @@
--- Execute only in the local warehouse, as its owner.
+-- Execute only in the separate warehouse, as its owner.
 SET search_path TO dw_analytics, pg_catalog;
 
 CREATE TABLE IF NOT EXISTS load_log (

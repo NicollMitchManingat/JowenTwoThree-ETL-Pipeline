@@ -1,4 +1,4 @@
--- Local reporting warehouse only; never execute against the POS source.
+-- Separate reporting warehouse only; never execute against the POS source.
 CREATE SCHEMA IF NOT EXISTS dw_analytics;
 SET search_path TO dw_analytics, pg_catalog;
 

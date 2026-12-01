@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from numbers import Integral
@@ -106,7 +105,17 @@ def expected_type(column: str) -> str:
     return {"full_date": "date", "is_weekend": "bool", "peak_hour": "time"}.get(column, "text")
 
 
+def estimate_batch_bytes(frames: dict) -> int:
+    """Conservative client estimate with audit/index headroom; not server free space."""
+    return 65536 + 4 * sum(int(frame.memory_usage(deep=True).sum()) for frame in frames.values())
+
+
 def validate_target(connection, frames: dict) -> None:
+    identity = connection.execute(
+        "SELECT rolname,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole FROM pg_roles WHERE rolname=current_user"
+    ).fetchone()
+    if identity is None or identity[0] in {"postgres", "supabase_admin"} or any(identity[1:]):
+        raise ValueError("runtime loading requires the restricted warehouse writer, not an administrator")
     rows = connection.execute(
         """SELECT table_name,column_name,udt_name FROM information_schema.columns
            WHERE table_schema='dw_analytics'""").fetchall()
@@ -212,13 +221,12 @@ def load_batch(manifest_path: Path, config: WarehouseConfig, log_dir: Path = Pat
         record["tables"] = {table: {"received": len(frames[table]), "inserted": 0,
                                     "updated": 0, "loaded": 0, "rejected": 0} for table in TABLES}
         validate_input(manifest, frames)
-        if manifest["source_mode"] == "mock" and (not config.allow_demo or not config.dbname.endswith(("_demo", "_test"))):
+        if manifest["source_mode"] == "mock" and (config.target != "local" or not config.allow_demo or not config.dbname.endswith(("_demo", "_test"))):
             raise ValueError("mock packages require a separate demo/test target with WAREHOUSE_ALLOW_DEMO=true")
-        if shutil.disk_usage(config.storage_path).free < config.minimum_free_bytes:
-            raise ValueError("insufficient free space on the configured local warehouse volume")
         with config.connect() as connection:
+            storage = config.check_storage(connection, estimate_batch_bytes(frames))
             validate_target(connection, frames)
-            record["pre_load_result"] = {"handover": "PASS", "schema": "PASS", "storage": "PASS",
+            record["pre_load_result"] = {"handover": "PASS", "schema": "PASS", "storage": storage,
                                          "counts": "PASS", "permissions": "PASS"}
             if not dry_run:
                 connection.execute("SELECT pg_advisory_xact_lock(21477,3)")
