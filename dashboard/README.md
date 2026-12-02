@@ -41,6 +41,13 @@ Data is cached for up to 60 seconds. **Refresh from Supabase** clears that cache
 
 Issue [#39](https://github.com/NicollMitchManingat/JowenTwoThree-ETL-Pipeline/issues/39) tracks this dashboard. The first hosted load is documented in [the #38 verification](../docs/load/supabase-verification-2026-12-02.md).
 
+Implementation history for #39:
+
+- [39d5ff1](https://github.com/NicollMitchManingat/JowenTwoThree-ETL-Pipeline/commit/39d5ff1) implements the Python dashboard, restricted reporting login, metrics, charts, filters and CSV export.
+- [c806ccc](https://github.com/NicollMitchManingat/JowenTwoThree-ETL-Pipeline/commit/c806ccc) adds desktop/mobile toolbar clearance and normal label spacing to address the clipped overview heading.
+
+The implementation passed 176 tests and lint; the heading adjustment also passed the targeted Streamlit rendering/filter test and lint. Issue closure is requested by the user with the browser-verification limitation below retained; no desktop/mobile screenshot verification is claimed.
+
 On December 2, 2026, the warehouse contained 104 daily sales/traffic summaries and a current 97-item inventory snapshot. The reporting totals reconciled to paid sales of 2,676,232.88, refunds of 719.00, net revenue of 2,675,513.88, 4,002 paid orders and 10,214 recorded customers. These are historical evidence, not hard-coded dashboard values.
 
 Tests cover exact money/CSV values, corrupt financial values, orphan dates, missing daily coverage, inventory reconciliation, empty data, period comparisons and Streamlit date-filter/chart interactions. An additional local verification exercises the app against the real restricted Supabase reporting login. Automated browser screenshots were unavailable in this environment; desktop/mobile visual review remains an explicit manual check.
