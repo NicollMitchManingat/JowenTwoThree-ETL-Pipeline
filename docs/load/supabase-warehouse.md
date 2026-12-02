@@ -2,6 +2,8 @@
 
 The selected hosted warehouse is project `zdknsnxbnmtmaqehbquk`, using the session pooler at `aws-1-ap-southeast-1.pooler.supabase.com:5432`, database `postgres`, and private reporting schema `dw_analytics`. The operational POS source remains separate and read-only.
 
+The approved historical load and exact replay were verified on December 2, 2026. See [the recorded load evidence](supabase-verification-2026-12-02.md) for reconciled counts, financial totals and immutable run identities.
+
 ## Configuration and one-time setup
 
 `WAREHOUSE_TARGET` in the process environment or gitignored `.env` selects `local` or `supabase`; the default is `local`. The selected profile must have a password. Hosted mode never falls back to local credentials. Demo runs always select the independent local profile, regardless of the live target.

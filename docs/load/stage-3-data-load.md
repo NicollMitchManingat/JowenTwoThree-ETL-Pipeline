@@ -22,7 +22,7 @@ Load only approved transformed output into the separate reporting warehouse, eit
 
 - Tooling / Technology: Python 3.11 with psycopg 3 executing SQL batch insertion and upsert statements.
 
-- Batch Frequency & Schedule: The complete daily pipeline starts at 02:00 Asia/Manila. Loading starts only after the same pipeline produces an approved Stage 2 package; it does not run independently at a fixed later hour.
+- Batch Frequency & Schedule: The intended optional daily schedule is 02:00 Asia/Manila; Windows task registration is a separate operator action. Loading starts only after the same pipeline produces an approved Stage 2 package; it does not run independently at a fixed later hour.
 
 - Write Logic: Idempotent transactional batch insert and upsert logic. All dimensions and facts use INSERT ... ON CONFLICT (date_key) DO UPDATE. Each daily fact enforces UNIQUE(date_key) in addition to its deterministic text summary primary key. Only affected dates are replaced; no append or additive update inflates totals.
 
@@ -313,7 +313,7 @@ The batch identity is the SHA-256 of the sealed Stage 2 manifest. A success-only
 
 | Check Name | Target | Purpose | Validation Criteria | Severity |
 | --- | --- | --- | --- | --- |
-| Target Connection | PostgreSQL Data Warehouse | Verify target availability and write permission | Connection established within 10-second timeout; write test query succeeds | Critical |
+| Target Connection | PostgreSQL Data Warehouse | Verify target availability and write permission | Connection established within 10-second timeout; restricted identity and SELECT/INSERT/UPDATE privileges verified before writes; actual writes remain inside the validated batch transaction | Critical |
 | Handover Status | Transformation Stage Metadata | Ensure only approved datasets are loaded | manifest.decision = APPROVED, contract_version = 2, and stage = transformation | Critical |
 | Schema Compatibility | dw_analytics, Target Tables | Prevent column or type mismatch failures | Target table names, column names, and data types match Stage 2 contract strictly | Critical |
 | Duplicate Batch Check | load_batches.batch_id | Prevent duplicate processing of an already completed batch | An identical successful manifest is SKIPPED without replay. A new approved correction may upsert the same dates; older extraction snapshots are rejected. | Critical |
@@ -336,7 +336,7 @@ Additional critical checks: all files stay inside the immutable package; their S
 | Field | Purpose | Example |
 | --- | --- | --- |
 | load_run_id | Unique primary key identifying the load process run | Load_20261110_180002_a1b2c3d4e5f6 |
-| transformation_run_id | Foreign key linking to the Stage 2 transformation execution | Transform_20261110_180001_a1b2c3d4e5f6 |
+| transformation_run_id | Logical lineage reference to the Stage 2 manifest identity; not an SQL foreign key | Transform_20261110_180001_a1b2c3d4e5f6 |
 | batch_id | Identified target batch identifier | SHA-256 of the approved manifest |
 | batch_window | Business date range processed | 2026-11-10 to 2026-11-10 |
 | table_name | Target warehouse table receiving data | fact_sales_summary |
