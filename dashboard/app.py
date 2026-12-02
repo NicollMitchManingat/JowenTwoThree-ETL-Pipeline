@@ -28,7 +28,7 @@ st.set_page_config(page_title='Jowen | Business overview', page_icon='📊', lay
 GREEN, INK, MUTED, AMBER, RED = '#11966d', '#173b36', '#71827d', '#e6a23c', '#dc6270'
 st.markdown('''<style>
   .stApp { background: #f3f6f5; color: #173b36; }
-  [data-testid="stMainBlockContainer"] { max-width: 1520px; padding: 2rem 2.6rem 3rem; }
+  [data-testid="stMainBlockContainer"] { max-width: 1520px; padding: 5rem 2.6rem 3rem; }
   [data-testid="stSidebar"] { background: #103a32; }
   [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2,
   [data-testid="stSidebar"] h3, [data-testid="stSidebar"] p,
@@ -41,9 +41,9 @@ st.markdown('''<style>
   h1 { font-size: 2.35rem !important; font-weight: 750 !important; letter-spacing: -.045em; }
   h3 { font-size: 1.15rem !important; font-weight: 650 !important; }
   .brand-mark { background: #d8f1c7; color: #123b32; width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800; margin: .5rem 0 1rem; }
-  .eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .14em; color: #75887e; margin-bottom: -.2rem; }
+  .eyebrow { display: block; font-size: .875rem; font-weight: 700; line-height: 1.6; letter-spacing: .14em; color: #75887e; padding-block: .15rem; margin: 0 0 .25rem; white-space: normal; overflow-wrap: anywhere; }
   [data-testid="stToolbar"] { visibility: hidden; }
-  @media(max-width: 700px) { [data-testid="stMainBlockContainer"] { padding: 1.3rem 1rem 2rem; } h1 { font-size: 1.85rem !important; } }
+  @media(max-width: 700px) { [data-testid="stMainBlockContainer"] { padding: 5rem 1rem 2rem; } h1 { font-size: 1.85rem !important; } }
 </style>''', unsafe_allow_html=True)
 
 
