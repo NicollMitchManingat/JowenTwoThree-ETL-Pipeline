@@ -12,3 +12,4 @@ data/
 .env.warehouse
 .env.warehouse.admin
 .env.warehouse.supabase*
+.env.dashboard*

@@ -51,7 +51,17 @@ For a complete historical backfill, use the earliest source business date throug
 - [Verified local historical backfill](docs/load/local-backfill-2026-11-11.md)
 - [Scheduling, review, retries, retention and recovery](docs/extraction/scheduling.md)
 
-The optional daily task registration script is tools/install_daily_task.ps1; registration requires a separate explicit system action. The implemented pipeline is batch only. POS dashboards and real-time synchronization are outside this repository.
+The optional daily task registration script is tools/install_daily_task.ps1; registration requires a separate explicit system action. The implemented pipeline is batch only. POS application dashboards and real-time synchronization are outside this repository.
+
+## Python business dashboard
+
+The reporting dashboard reads the loaded Supabase facts with a dedicated SELECT-only login. It includes date filters, revenue/customer charts, inventory health and daily CSV exports; all application UI is authored in Python.
+
+~~~powershell
+.\.venv\Scripts\python.exe -B -m streamlit run dashboard/app.py
+~~~
+
+Open http://127.0.0.1:8501. See [dashboard setup, metrics and verification](dashboard/README.md). No local PostgreSQL server is required for this dashboard.
 
 ## Tests
 
