@@ -1,4 +1,8 @@
-"""Bounded batch orchestration. Stage 3 never queries the POS."""
+"""Single-command Extract -> Transform -> Validate -> Load orchestration.
+
+Stage 3 never queries the POS: it consumes only the approved transformation
+manifest produced by the preceding stages.
+"""
 from __future__ import annotations
 
 import argparse
@@ -110,6 +114,8 @@ def _run_pipeline(start: date, end: date, config, target=None, dry_run=False):
         transformed = transform_batch(raw, config)
         report["transformation_manifest"] = str(transformed)
         metadata = json.loads(transformed.read_text(encoding="utf-8"))
+        report["transformation_tables"] = sorted(metadata.get("tables", {}))
+        report["transformation_output_counts"] = metadata.get("output_counts", {})
         if metadata["decision"] != "APPROVED":
             report["status"] = metadata["decision"]
             return report
